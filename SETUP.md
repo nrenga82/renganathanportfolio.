@@ -54,10 +54,3 @@ on conflict (user_id) do nothing;
 | "database table is missing" | Run `supabase-setup.sql` (step 1). |
 | "this file type is not allowed" | Use JPG, PNG, WebP, GIF, SVG, MP4, WebM, MOV or PDF. |
 | "the file is too large" | Compress it below 50 MB. |
-
-## Work section (categories)
-- The Work section has 5 fixed categories: 2D Animation, E-Learning, Motion Graphics, Graphic Design, 3D Modelling.
-- The main Work page shows only these 5 tiles. Clicking a tile opens that category (link: `#work/2d-animation`, `#work/e-learning`, `#work/motion-graphics`, `#work/graphic-design`, `#work/3d-modelling`) with only its projects.
-- To add a project or video: Admin > open a category on the site and click "+ Add project / video", or Dashboard > Work > "+ Add project / video to <category>".
-- Uploaded thumbnails and videos are stored in Storage under `media/projects/<category>/`.
-- Older projects saved as "3D Modeling" move to "3D Modelling"; "Explainer Videos" moved to "Motion Graphics" (change it with Edit if you prefer another category).
