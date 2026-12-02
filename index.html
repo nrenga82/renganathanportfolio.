@@ -86,6 +86,20 @@ nav{position:fixed;inset:0 0 auto;z-index:50;display:flex;justify-content:space-
 .meta span{color:var(--o);font-size:.9rem;font-weight:600;white-space:nowrap}
 .card p{color:var(--g);font-size:.95rem;margin-top:6px}
 .cw.hide{display:none}
+[hidden]{display:none!important}
+/* work: category tiles + category page */
+.cats{grid-template-columns:repeat(3,1fr)}
+.cats .ct{display:block}
+.thumb.cat{place-items:end start;padding:26px;background:repeating-linear-gradient(135deg,#151515 0 18px,#1b1b1b 18px 36px);transition:box-shadow .4s}
+.thumb.cat .num{position:absolute;left:26px;top:20px;font:800 1rem 'Bricolage Grotesque',sans-serif;color:var(--o)}
+.thumb.cat b{font:800 clamp(1.7rem,3vw,2.6rem)/1 'Bricolage Grotesque',sans-serif;letter-spacing:-.03em;text-align:left;transition:color .3s}
+.card:hover .thumb.cat{box-shadow:inset 0 0 0 2px var(--o)}
+.card:hover .thumb.cat b{color:var(--o)}
+.thumb.cat::after{display:none}
+.catbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:36px}
+.catbar h3{font-size:clamp(1.8rem,4vw,3rem);letter-spacing:-.03em}
+.catbar small{color:var(--g);font-size:.95rem}
+.empty{color:var(--g);border:1px dashed var(--line);border-radius:20px;padding:40px;text-align:center;grid-column:1/-1}
 .adm{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.adm button,.sm{background:var(--bg2);border:1px solid var(--o);color:#fff;border-radius:99px;padding:6px 14px;cursor:pointer;font:inherit;font-size:.85rem}
 .admin-link{background:none;border:1px solid var(--line);color:var(--g);border-radius:99px;padding:6px 14px;cursor:pointer;font:inherit;font-size:.85rem}.admin-link:hover{color:#fff;border-color:var(--o)}
 .ce{outline:1px dashed var(--o);outline-offset:4px;cursor:text}
@@ -97,6 +111,7 @@ nav{position:fixed;inset:0 0 auto;z-index:50;display:flex;justify-content:space-
 .f label{display:grid;gap:6px;color:var(--g);font-size:.9rem}
 .thumb video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
 .card:hover .thumb video{opacity:1}
+.thumb video.show{opacity:1}
 .vid{width:100%;display:block;background:#000;aspect-ratio:16/9}
 /* modal */
 dialog{margin:auto;width:min(760px,92vw);max-height:90vh;overflow:auto;background:var(--bg2);color:var(--t);border:1px solid var(--line);border-radius:24px;padding:0}
@@ -156,10 +171,10 @@ section h2.rv.in{animation:hd 1.1s cubic-bezier(.22,.61,.36,1) forwards}
 section h2::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--o);border-radius:3px}
 section h2.in::after{animation:ul 1s .55s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes ul{to{width:min(90px,30%)}}
-@media(max-width:980px){.skills{grid-template-columns:repeat(2,1fr)}.job{grid-template-columns:1fr}}
+@media(max-width:980px){.cats{grid-template-columns:repeat(2,1fr)}.skills{grid-template-columns:repeat(2,1fr)}.job{grid-template-columns:1fr}}
 @media(max-width:760px){
  .hero,.about,.res,.contact{grid-template-columns:1fr}
- .hero{padding-top:100px}.grid{grid-template-columns:1fr}.cw:nth-child(even){margin-top:0}
+ .hero{padding-top:100px}.grid,.cats{grid-template-columns:1fr}.cw:nth-child(even){margin-top:0}
  .about .frame{order:-1}
  #burger{display:block}
  .links{position:fixed;inset:62px 0 auto;flex-direction:column;align-items:flex-start;gap:0;background:var(--bg);padding:10px var(--pad) 30px;border-bottom:1px solid var(--line);transform:translateY(-130%);transition:.35s}
@@ -214,7 +229,13 @@ section h2.in::after{animation:ul 1s .55s cubic-bezier(.2,.8,.2,1) forwards}
 
 <section id="work">
   <div class="head"><h2>Selected Work</h2><div class="filters" id="filters" role="group" aria-label="Filter projects"></div></div>
-  <div class="grid" id="grid"></div>
+  <!-- Main Work page: ONLY the 5 category tiles are shown here -->
+  <div class="grid cats" id="cats"></div>
+  <!-- Category page: only the projects of the chosen category -->
+  <div id="catview" hidden>
+    <div class="catbar"><button class="btn" id="back" type="button">← All categories</button><h3 id="cattitle"></h3><small id="catcount"></small><button class="btn fill" id="addp" type="button" hidden></button></div>
+    <div class="grid" id="grid"></div>
+  </div>
 </section>
 <dialog id="dlg"></dialog>
 <dialog id="ed"><form id="edf" class="mb f"></form></dialog>
@@ -295,7 +316,12 @@ const SITE = {
   social: { LinkedIn: "https://www.linkedin.com/in/reganathan-animator", Behance: "#", Vimeo: "#", Instagram: "#" }   // paste your profile links
 };
 
-const CATEGORIES = ["E-Learning","2D Animation","Explainer Videos","Motion Graphics","Graphic Design","3D Modeling"];
+/* The Work section has exactly these 5 categories (fixed). Every project belongs to one of them. */
+const CATEGORIES = ["2D Animation","E-Learning","Motion Graphics","Graphic Design","3D Modelling"];
+/* old category names from earlier saved data are moved to the matching new category */
+const CAT_ALIAS = {"3d modeling":"3D Modelling","3d model":"3D Modelling","3d":"3D Modelling","explainer videos":"Motion Graphics","explainer video":"Motion Graphics","explainer":"Motion Graphics","elearning":"E-Learning","e learning":"E-Learning","2d":"2D Animation","animation":"2D Animation","motion graphic":"Motion Graphics","graphics":"Graphic Design"};
+const fixCat = c => { const k = String(c || "").trim().toLowerCase(); return CATEGORIES.find(x => x.toLowerCase() === k) || CAT_ALIAS[k] || CATEGORIES[0]; };
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 
 /* ADD / REMOVE / REORDER projects: copy one block, change it, keep the commas.
    thumb = image file name or link (leave "" to show a placeholder). video = YouTube/Vimeo link.
@@ -303,10 +329,9 @@ const CATEGORIES = ["E-Learning","2D Animation","Explainer Videos","Motion Graph
 const PROJECTS = [
   {title:"E-Learning Course Title",cat:"E-Learning",desc:"Interactive course built for online learners.",software:"Articulate Storyline 360, Illustrator",video:"",clip:"",thumb:"",details:"Describe the goal, your role and the result of this project."},
   {title:"2D Character Animation",cat:"2D Animation",desc:"Character-driven short with custom rigs.",software:"Adobe Animate, Toon Boom Harmony",video:"",clip:"",thumb:"",details:"Describe the goal, your role and the result of this project."},
-  {title:"Explainer Video Title",cat:"Explainer Videos",desc:"A clear, friendly explainer for a product or idea.",software:"After Effects, Illustrator",video:"",clip:"",thumb:"",details:"Describe the goal, your role and the result of this project."},
   {title:"Motion Graphics Reel",cat:"Motion Graphics",desc:"Titles, transitions and kinetic typography.",software:"After Effects, Premiere Pro",video:"",clip:"",thumb:"",details:"Describe the goal, your role and the result of this project."},
   {title:"Brand Design Project",cat:"Graphic Design",desc:"Visual identity and marketing graphics.",software:"Photoshop, Illustrator",video:"",clip:"",thumb:"",details:"Describe the goal, your role and the result of this project."},
-  {title:"3D Model Showcase",cat:"3D Modeling",desc:"Modeled and rendered scene.",software:"Blender",video:"",clip:"",thumb:"",details:"Describe the goal, your role and the result of this project."}
+  {title:"3D Model Showcase",cat:"3D Modelling",desc:"Modeled and rendered scene.",software:"Blender",video:"",clip:"",thumb:"",details:"Describe the goal, your role and the result of this project."}
 ];
 
 /* SOFTWARE: level is 0–100. To use the official logo, put the image file name or link in logo. */
@@ -333,10 +358,12 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const src = v => v instanceof Blob ? URL.createObjectURL(v) : (v || "");
 const clone = o => JSON.parse(JSON.stringify(o));
+const FK = ["thumb","clip","logo","portrait","about","resume"];   // file fields: must always be a link (string) or a new file, never {}
+const fixFiles = o => { if (o) FK.forEach(k => { if (o[k] && typeof o[k] === "object" && !(o[k] instanceof Blob)) o[k] = ""; }); };
 const say = msg => { let t = $("#toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role","status"); if (t.showPopover) t.popover = "manual"; document.body.appendChild(t); } t.textContent = msg; t.classList.add("on"); try { if (t.showPopover) { t.hidePopover(); t.showPopover(); } } catch (e) {} clearTimeout(say.t); say.t = setTimeout(() => { t.classList.remove("on"); try { t.hidePopover(); } catch (e) {} }, 6000); };
 const wire = (form, fn) => { form.onsubmit = e => e.preventDefault(); form.querySelectorAll("[data-go]").forEach(b => b.onclick = () => form.reportValidity() && fn()); form.onkeydown = e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && form.reportValidity()) { e.preventDefault(); fn(); } }; };
 const SOC = ["LinkedIn","Behance","Vimeo","Instagram"];
-const BASE = () => ({projects:clone(PROJECTS), skills:clone(SKILLS), jobs:clone(JOBS), texts:{}, site:{email:SITE.email, phone:SITE.phone, location:SITE.location, resume:SITE.resume, portrait:PORTRAIT, about:ABOUT_PHOTO, heroSize:100, heroShape:"Portrait 4:5", heroZoom:100, heroPos:50, aboutSize:100, aboutShape:"Portrait 4:5", aboutZoom:100, aboutPos:30, ...SITE.social}});
+const BASE = () => ({cats:clone(CATEGORIES), projects:clone(PROJECTS), skills:clone(SKILLS), jobs:clone(JOBS), texts:{}, site:{email:SITE.email, phone:SITE.phone, location:SITE.location, resume:SITE.resume, portrait:PORTRAIT, about:ABOUT_PHOTO, heroSize:100, heroShape:"Portrait 4:5", heroZoom:100, heroPos:50, aboutSize:100, aboutShape:"Portrait 4:5", aboutZoom:100, aboutPos:30, ...SITE.social}});
 let C = BASE();
 let IS_ADMIN = false; const ADMIN = () => IS_ADMIN;
 const TEXTS = {role:".hero .role", h1a:".hero h1 span:nth-child(1) b", h1b:".hero h1 span:nth-child(2) b", h1c:".hero h1 span:nth-child(3) b", intro:".hero > div > p:not(.role)", aboutH:".about h2", about1:".about p:nth-of-type(1)", about2:".about p:nth-of-type(2)", about3:".about p:nth-of-type(3)", workH:"#work h2", skillsH:"#skills h2", expH:"#experience h2", resH:"#resume h2", resP:"#resume p", contactH:"#contact h2", tagline:".fb > span:first-child", copy:".fb > span:nth-of-type(2)", btn1:".cta a:nth-child(1)", btn2:".cta a:nth-child(2)"};
@@ -374,7 +401,7 @@ async function upload(v, folder, opts) {
 }
 async function uploadAll() {   // every new/changed file (or built-in photo) goes to Supabase Storage and is replaced by its permanent link
   const up = async (o, k, folder, opts) => { if (o && isNew(o[k])) { say("Uploading file… please wait."); o[k] = await upload(o[k], folder, opts); } };
-  for (const p of C.projects) { await up(p, "thumb", "projects"); await up(p, "clip", "projects"); }
+  for (const p of C.projects) { const f = "projects/" + slug(p.cat); await up(p, "thumb", f); await up(p, "clip", f); }   // files are stored in a folder per category
   for (const s of C.skills) await up(s, "logo", "logos");
   await up(C.site, "portrait", "photos"); await up(C.site, "about", "photos"); await up(C.site, "resume", "files", {download:"Renganathan-Resume.pdf"});
 }
@@ -383,7 +410,9 @@ async function doSave() {
   if (!sb) { say(notReady()); return false; }
   try {
     await uploadAll();
-    const {data:r, error} = await sb.from("site_content").upsert({id:1, data:clone(C), updated_at:new Date().toISOString()}).select("id");
+    let pend = 0; const out = JSON.parse(JSON.stringify(C, (k, v) => { if (v instanceof Blob) pend++; return v; }));
+    if (pend) throw new Error("a file was not uploaded yet. Please wait for the upload to finish and click Save again.");
+    const {data:r, error} = await sb.from("site_content").upsert({id:1, data:out, updated_at:new Date().toISOString()}).select("id");
     if (error) throw error;
     if (!r || !r.length) throw new Error("permission denied (not an admin)");
     say("Saved. Your changes are now live on the website.");
@@ -397,7 +426,7 @@ const save = () => (queue = queue.then(doSave, doSave));   // saves run one afte
 const links = $("#links"), burger = $("#burger");
 burger.onclick = () => { const o = links.classList.toggle("open"); burger.setAttribute("aria-expanded", o); burger.textContent = o ? "✕" : "☰"; };
 links.onclick = e => { if (e.target.tagName === "A") { links.classList.remove("open"); burger.textContent = "☰"; } };
-$("#mq").innerHTML = ("<span>2D Animation</span><span>✦</span><span>Motion Graphics</span><span>✦</span><span>E-Learning</span><span>✦</span><span>Explainer Videos</span><span>✦</span><span>Graphic Design</span><span>✦</span><span>3D Modeling</span><span>✦</span>").repeat(4);
+$("#mq").innerHTML = ("<span>2D Animation</span><span>✦</span><span>Motion Graphics</span><span>✦</span><span>E-Learning</span><span>✦</span><span>Explainer Videos</span><span>✦</span><span>Graphic Design</span><span>✦</span><span>3D Modelling</span><span>✦</span>").repeat(4);
 
 const io = new IntersectionObserver(es => es.forEach(en => {
   if (!en.isIntersecting) return;
@@ -412,19 +441,39 @@ $$("section h2").forEach(el => { el.classList.add("rv"); rio.observe(el); });
 { const h1 = $(".hero h1"); h1.dataset.cls = "go"; rio.observe(h1); }
 
 /* projects */
-const thumb = p => p.thumb ? `<img src="${esc(src(p.thumb))}" alt="${esc(p.title)}" loading="lazy">` : `<div class="ph"><em>REPLACE THUMBNAIL</em></div>`;
-let FIL = "All";
+const thumb = p => p.thumb ? `<img src="${esc(src(p.thumb))}" alt="${esc(p.title)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',innerHTML:'<em>REPLACE THUMBNAIL</em>'}))">` : `<div class="ph"><em>REPLACE THUMBNAIL</em></div>`;
+let CAT = null;   // null = main Work page (category tiles). Otherwise the open category name.
+const readHash = () => { const m = location.hash.match(/^#work\/(.+)$/); CAT = m ? (C.cats.find(c => slug(c) === decodeURIComponent(m[1])) || null) : null; };
+const goWork = () => { const w = $("#work"); if (w) w.scrollIntoView(); };
+const countTxt = n => n + (n === 1 ? " project" : " projects");
 function renderProjects() {
-  $("#grid").innerHTML = C.projects.map((p,i) => `<div class="cw rv ${FIL !== "All" && p.cat !== FIL ? "hide" : ""}" style="--n:${i % 4}"><button class="card" data-cat="${esc(p.cat)}" data-i="${i}" aria-label="Open ${esc(p.title)}"><div class="thumb">${thumb(p)}${p.clip ? `<video muted loop playsinline preload="none" src="${esc(src(p.clip))}"></video>` : ""}</div><div class="meta"><h3>${esc(p.title)}</h3><span>${esc(p.cat)}</span></div><p>${esc(p.desc)}</p></button>${ADMIN() ? `<div class="adm"><button data-a="up" data-i="${i}">↑ Up</button><button data-a="dn" data-i="${i}">↓ Down</button><button data-a="ed" data-i="${i}">Edit</button><button data-a="rm" data-i="${i}">Delete</button></div>` : ""}</div>`).join("");
+  const inCat = !!CAT;
+  $("#cats").hidden = inCat; $("#catview").hidden = !inCat; $("#filters").hidden = !inCat;
+  renderFilters();
+  if (!inCat) {
+    $("#cats").innerHTML = C.cats.map((c,ci) => { const n = C.projects.filter(p => p.cat === c).length; return `<button class="card ct rv" data-ct="${ci}" aria-label="Open ${esc(c)}"><div class="thumb cat"><span class="num">${String(ci+1).padStart(2,"0")}</span><b>${esc(c)}</b></div><div class="meta"><h3 style="font-size:1.1rem;color:var(--g);font-weight:500;font-family:Figtree,sans-serif;letter-spacing:0">${countTxt(n)}</h3><span>Open →</span></div></button>`; }).join("");
+    watch(".ct"); return;
+  }
+  const list = C.projects.map((p,i) => [p,i]).filter(([p]) => p.cat === CAT);
+  $("#cattitle").textContent = CAT; $("#catcount").textContent = countTxt(list.length);
+  const ap = $("#addp"); ap.hidden = !ADMIN(); ap.textContent = "+ Add project / video to " + CAT;
+  $("#grid").innerHTML = list.length ? list.map(([p,i],n) => `<div class="cw rv" style="--n:${n % 4}"><button class="card" data-cat="${esc(p.cat)}" data-i="${i}" aria-label="Open ${esc(p.title)}"><div class="thumb">${thumb(p)}${p.clip ? `<video class="${p.thumb ? "" : "show"}" muted loop playsinline preload="metadata" src="${esc(src(p.clip))}#t=0.1"></video>` : ""}</div><div class="meta"><h3>${esc(p.title)}</h3><span>${esc(p.cat)}</span></div><p>${esc(p.desc)}</p></button>${ADMIN() ? `<div class="adm"><button data-a="up" data-i="${i}">↑ Up</button><button data-a="dn" data-i="${i}">↓ Down</button><button data-a="ed" data-i="${i}">Edit</button><button data-a="rm" data-i="${i}">Delete</button></div>` : ""}</div>`).join("")
+    : `<div class="empty">No projects in ${esc(CAT)} yet.${ADMIN() ? " Click “+ Add project / video” above to add the first one." : ""}</div>`;
   $$(".card").forEach(c => { const v = c.querySelector("video"); if (!v) return; c.onmouseenter = () => v.play().catch(() => {}); c.onmouseleave = () => { v.pause(); v.currentTime = 0; }; });
   watch(".cw");
 }
-$("#filters").innerHTML = ["All",...CATEGORIES].map((c,i) => `<button class="${i?"":"on"}" data-f="${esc(c)}">${esc(c)}</button>`).join("");
-$("#filters").onclick = e => { const f = e.target.dataset.f; if (!f) return; FIL = f; $$("#filters button").forEach(b => b.classList.toggle("on", b === e.target)); renderProjects(); };
+function renderFilters() {
+  $("#filters").innerHTML = C.cats.map(c => `<button class="${c === CAT ? "on" : ""}" data-f="${esc(c)}">${esc(c)}</button>`).join("");
+}
+$("#filters").onclick = e => { const f = e.target.dataset.f; if (f) location.hash = "#work/" + slug(f); };
+$("#cats").onclick = e => { const c = e.target.closest("[data-ct]"); if (c) location.hash = "#work/" + slug(C.cats[+c.dataset.ct]); };
+$("#back").onclick = () => { location.hash = "#work"; };
+$("#addp").onclick = () => { if (CAT) catAction("addv", {dataset:{c:C.cats.indexOf(CAT)}}); };
+addEventListener("hashchange", () => { if (/^#work(\/|$)/.test(location.hash)) { readHash(); renderProjects(); goWork(); } });
 const dlg = $("#dlg");
 $("#grid").onclick = e => {
   const b = e.target.closest("[data-a]");
-  if (b) return act("projects", b.dataset.a, +b.dataset.i);
+  if (b) return (b.dataset.a === "up" || b.dataset.a === "dn") ? catAction("mv", {dataset:{i:b.dataset.i, d:b.dataset.a === "up" ? -1 : 1}}) : act("projects", b.dataset.a, +b.dataset.i);
   const c = e.target.closest(".card"); if (!c) return;
   const p = C.projects[c.dataset.i];
   dlg.innerHTML = `${p.clip ? `<video class="vid" src="${esc(src(p.clip))}" ${p.thumb ? `poster="${esc(src(p.thumb))}"` : ""} controls playsinline preload="metadata"></video>` : `<div class="thumb">${thumb(p)}</div>`}<div class="mb"><button class="x" onclick="dlg.close()">Close</button><span style="color:var(--o);font-weight:600">${esc(p.cat)}</span><h3>${esc(p.title)}</h3><p>${esc(p.details)}</p><p><b style="color:#fff">Software:</b> ${esc(p.software)}</p>${p.video ? `<a class="btn fill" href="${esc(p.video)}" target="_blank" rel="noopener">Watch video</a>` : ""}</div>`;
@@ -442,14 +491,14 @@ function renderAll() {
   [[".hero .frame","hero"],[".about .frame","about"]].forEach(([sel,k]) => { const f = $(sel); if (!f) return; f.style.setProperty("--sz", +S[k+"Size"] || 100); f.style.setProperty("--ar", SH[S[k+"Shape"]] || "4/5"); f.style.setProperty("--zm", (+S[k+"Zoom"] || 100) / 100); f.style.setProperty("--oy", (S[k+"Pos"] ?? 50) + "%"); });
   $$("[data-social]").forEach(b => b.innerHTML = soc.map(([n,u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join(""));
   Object.keys(TEXTS).forEach(k => { const el = $(TEXTS[k]), v = (C.texts || {})[k] || ORIG[k]; if (el && v) el.textContent = v; });
-  renderProjects();
+  renderFilters(); fillType(); renderProjects();
   $("#skillgrid").innerHTML = C.skills.map(s => `<div class="sk rv"><div class="logo-b" style="background:${esc(s.bg || "#1b1b1b")};color:${esc(s.fg || "#FF5A00")};${s.logo ? "" : "border:2px solid " + esc(s.fg || "#FF5A00")}">${s.logo ? `<img src="${esc(src(s.logo))}" alt="${esc(s.name)} logo">` : esc(s.abbr || s.name.slice(0,2))}</div><h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p><div class="lvl"><span>Proficiency</span><span>${+s.level}%</span></div><div class="bar"><i data-w="${+s.level}"></i></div></div>`).join("");
   $("#jobs").innerHTML = C.jobs.map(j => `<div class="job rv"><div><h3>${esc(j.title)}</h3><div class="co">${esc(j.company)}</div><div class="du">${esc(j.duration)}</div></div><ul>${(j.points || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
   watch(".sk"); watch(".job");
   const rb = $("#resumeBtn"); rb.href = src(S.resume) || "#"; rb.setAttribute("download","Renganathan-Resume.pdf");
   $("#cl").innerHTML = [["Email",`<a href="mailto:${esc(S.email)}">${esc(S.email)}</a>`],["Phone",esc(S.phone)],["Location",esc(S.location)],...soc.map(([n,u]) => [n,`<a href="${esc(u)}" target="_blank" rel="noopener">Open profile</a>`])].map(([k,v]) => `<li><span>${k}</span><b style="font-weight:500">${v}</b></li>`).join("");
 }
-$("#form select").innerHTML = '<option value="">Project type</option>' + CATEGORIES.map(c => `<option>${esc(c)}</option>`).join("");
+const fillType = () => { $("#form select").innerHTML = '<option value="">Project type</option>' + C.cats.map(c => `<option>${esc(c)}</option>`).join(""); };
 wire($("#form"), () => {
   const f = new FormData($("#form"));
   const body = `Name: ${f.get("name")}\nEmail: ${f.get("email")}\nProject type: ${f.get("type")}\n\n${f.get("msg")}`;
@@ -475,7 +524,7 @@ const ed = $("#ed"), fm = $("#edf");
 const dur = f => new Promise(ok => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => ok(v.duration); v.onerror = () => ok(0); v.src = URL.createObjectURL(f); });
 const stamp = (f,k) => new File([f], `${k}-${Date.now()}.${(f.name.split(".").pop() || "bin").toLowerCase()}`, {type:f.type});
 const cur = v => !v ? "none" : v instanceof Blob ? v.name : String(v).startsWith("data:") ? "built-in photo" : v;
-const ctl = (k,t,v,x) => t === "area" ? `<textarea name="${k}">${esc(v)}</textarea>` : t === "lines" ? `<textarea name="${k}">${esc((v || []).join("\n"))}</textarea>` : t === "sel" ? `<select name="${k}">${(x || CATEGORIES).map(c => `<option ${c === v ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : t === "num" ? `<input name="${k}" type="number" min="${x ? x.min : 0}" max="${x ? x.max : 100}" value="${+v || 0}">` : ["img","vid","pdf"].includes(t) ? `<input name="${k}" type="file" accept="${{img:"image/jpeg,image/png,image/webp,image/gif,image/svg+xml,image/avif",vid:"video/mp4,video/webm,video/quicktime",pdf:"application/pdf"}[t]}"><small>Current: ${esc(cur(v))}. Leave empty to keep it.</small>` : `<input name="${k}" value="${esc(v)}">`;
+const ctl = (k,t,v,x) => t === "area" ? `<textarea name="${k}">${esc(v)}</textarea>` : t === "lines" ? `<textarea name="${k}">${esc((v || []).join("\n"))}</textarea>` : t === "sel" ? `<select name="${k}">${(x || C.cats).map(c => `<option ${c === v ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` : t === "num" ? `<input name="${k}" type="number" min="${x ? x.min : 0}" max="${x ? x.max : 100}" value="${+v || 0}">` : ["img","vid","pdf"].includes(t) ? `<input name="${k}" type="file" accept="${{img:"image/jpeg,image/png,image/webp,image/gif,image/svg+xml,image/avif",vid:"video/mp4,video/webm,video/quicktime",pdf:"application/pdf"}[t]}"><small>Current: ${esc(cur(v))}. Leave empty to keep it.</small>` : `<input name="${k}" value="${esc(v)}">`;
 function form(title, fields, obj, done) {
   fm.innerHTML = `<h3>${esc(title)}</h3>` + fields.map(([k,l,t,x]) => `<label>${esc(l)}${ctl(k,t,obj[k],x)}</label>`).join("") + `<div style="display:flex;gap:12px"><button class="btn fill" type="button" data-go>Save</button><button class="btn" type="button" id="edc">Cancel</button></div>`;
   $("#edc").onclick = () => ed.close();
@@ -505,11 +554,25 @@ function act(K, a, i) {
   const j = a === "up" ? i-1 : i+1; if (j < 0 || j >= arr.length) return;
   [arr[i], arr[j]] = [arr[j], arr[i]]; refresh();
 }
-const dash = $("#dash"), TABS = ["Home page","About","Projects","Skills","Experience","Contact","Files","Password"]; let tab = "Home page";
+const dash = $("#dash"), TABS = ["Home page","About","Work","Skills","Experience","Contact","Files","Password"]; let tab = "Home page";
+const workHTML = () => {
+  const idx = C.projects.map((p,i) => [p,i]), b = (a,x,t,k) => `<button class="sm" data-a="${a}" ${k ? `data-k="${k}"` : ""} ${x}>${t}</button>`;
+  return `<p style="margin-bottom:22px">The Work section has 5 fixed categories. Each category keeps its own projects and videos, and they only appear inside that category on the website. Click <b>+ Add</b> under a category to upload a new project or video to it.</p>` +
+    C.cats.map((c,ci) => { const mine = idx.filter(([p]) => p.cat === c);
+      return `<div style="border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:18px"><div class="row"><b style="font-size:1.15rem">${esc(c)} <span style="color:var(--g);font-weight:400">(${mine.length})</span></b></div>` +
+        mine.map(([p,i]) => `<div class="row"><span>${esc(p.title)}</span><span>${b("mv",`data-i="${i}" data-d="-1"`,"↑")} ${b("mv",`data-i="${i}" data-d="1"`,"↓")} ${b("ed",`data-i="${i}"`,"Edit","projects")} ${b("rm",`data-i="${i}"`,"Delete","projects")}</span></div>`).join("") +
+        `<p style="margin-top:12px"><button class="btn" data-a="addv" data-c="${ci}">+ Add project / video to ${esc(c)}</button></p></div>`; }).join("");
+};
+function catAction(a, b) {
+  const ci = +b.dataset.c, c = C.cats[ci];
+  if (a === "addv") return form("Add to " + c, SCHEMA.projects.f, {cat:c}, async o => { o.cat = fixCat(o.cat); C.projects.push(o); await refresh(); });
+  if (a === "mv") { const i = +b.dataset.i, cat = C.projects[i].cat, d = +b.dataset.d; let j = i + d; while (j >= 0 && j < C.projects.length && C.projects[j].cat !== cat) j += d; if (j < 0 || j >= C.projects.length) return; [C.projects[i], C.projects[j]] = [C.projects[j], C.projects[i]]; return refresh(); }
+}
 function dashRender() {
   $("#tabs").innerHTML = TABS.map(t => `<button class="${t === tab ? "on" : ""}" data-t="${t}">${t}</button>`).join("");
-  const box = $("#tabc"), K = {Projects:"projects", Skills:"skills", Experience:"jobs"}[tab];
-  if (K) box.innerHTML = C[K].map((x,i) => `<div class="row"><span>${esc(SCHEMA[K].title(x))}</span><span><button class="sm" data-k="${K}" data-a="up" data-i="${i}">↑</button> <button class="sm" data-k="${K}" data-a="dn" data-i="${i}">↓</button> <button class="sm" data-k="${K}" data-a="ed" data-i="${i}">Edit</button> <button class="sm" data-k="${K}" data-a="rm" data-i="${i}">Delete</button></span></div>`).join("") + `<p style="margin-top:20px"><button class="btn fill" data-k="${K}" data-a="add">+ Add new</button></p>`;
+  const box = $("#tabc"), K = {Skills:"skills", Experience:"jobs"}[tab];
+  if (tab === "Work") box.innerHTML = workHTML();
+  else if (K) box.innerHTML = C[K].map((x,i) => `<div class="row"><span>${esc(SCHEMA[K].title(x))}</span><span><button class="sm" data-k="${K}" data-a="up" data-i="${i}">↑</button> <button class="sm" data-k="${K}" data-a="dn" data-i="${i}">↓</button> <button class="sm" data-k="${K}" data-a="ed" data-i="${i}">Edit</button> <button class="sm" data-k="${K}" data-a="rm" data-i="${i}">Delete</button></span></div>`).join("") + `<p style="margin-top:20px"><button class="btn fill" data-k="${K}" data-a="add">+ Add new</button></p>`;
   else if (tab === "Home page") box.innerHTML = `<p>The first screen: heading, introduction, buttons and your photo.</p><p style="margin:14px 0"><button class="btn fill" data-a="htxt">Edit home page text</button></p><p>Home photo: <b>${esc(cur(C.site.portrait))}</b></p><p style="margin-top:14px"><button class="btn fill" data-a="hpic">Change photo, size and shape</button></p>`;
   else if (tab === "About") box.innerHTML = `<p>The "Design in Motion" section: text and your photo.</p><p style="margin:14px 0"><button class="btn fill" data-a="atxt">Edit About text</button></p><p>About photo: <b>${esc(cur(C.site.about))}</b></p><p style="margin-top:14px"><button class="btn fill" data-a="apic">Change photo, size and shape</button></p>`;
   else if (tab === "Contact") box.innerHTML = `<p>Email, phone, location and social links.</p><button class="btn fill" data-a="contact">Edit contact details</button>`;
@@ -520,6 +583,7 @@ function dashRender() {
 $("#tabs").onclick = e => { if (e.target.dataset.t) { tab = e.target.dataset.t; dashRender(); } };
 $("#tabc").onclick = e => {
   const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
+  if (["addv","mv"].includes(a)) return catAction(a, b);
   if (a === "contact") return form("Contact details", CONTACT, C.site, async o => { C.site = o; await refresh(); });
   if (a === "files") return form("Resume", FILES, C.site, async o => { C.site = o; await refresh(); });
   if (a === "htxt") return textForm("Home page text", HOME_T);
@@ -571,10 +635,15 @@ async function boot() {
       else if (row && row.data) d = row.data;
     } catch (e) { console.error(e); }
   }
-  if (d) C = {...C, ...d, site:{...C.site, ...(d.site || {})}, texts:d.texts || {}, projects:d.projects || C.projects, skills:d.skills || C.skills, jobs:d.jobs || C.jobs};
+  if (d) C = {...C, ...d, site:{...C.site, ...(d.site || {})}, texts:d.texts || {}, projects:d.projects || C.projects, skills:d.skills || C.skills, jobs:d.jobs || C.jobs, cats:clone(CATEGORIES)};
   delete C.pw;
-  renderAll(); adminUI();
+  C.cats = clone(CATEGORIES);   // exactly 5 categories
+  C.projects.forEach(p => { fixFiles(p); p.cat = fixCat(p.cat); });
+  C.skills.forEach(fixFiles); fixFiles(C.site);
+  readHash(); renderAll(); adminUI();
   document.documentElement.classList.remove("pre");
+  if (CAT && !boot.done) setTimeout(goWork, 60);
+  boot.done = true;
 }
 if (sb) sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT" && IS_ADMIN) { IS_ADMIN = false; renderAll(); adminUI(); } });
 /* footer word animation: letters rise one by one, then an orange glow runs through them */
